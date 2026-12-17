@@ -51,8 +51,11 @@
         /* Starfield Background */
         .starfield {
             position: absolute;
-            width: 200%;
-            height: 200%;
+            top: 0;
+            left: 0;
+            /* One 400px tile bigger than the window, which is how far it drifts */
+            width: calc(100% + 400px);
+            height: calc(100% + 400px);
             background-image: 
                 radial-gradient(1px 1px at 25% 35%, #fff 50%, transparent 50%),
                 radial-gradient(1px 1px at 50% 10%, #fff 50%, transparent 50%),
@@ -61,13 +64,14 @@
                 radial-gradient(1px 1px at 70% 70%, #fff 50%, transparent 50%);
             background-size: 400px 400px;
             /* 1px steps: a smooth sub-pixel drift made the browser redraw the whole window every frame */
-            animation: drift 120s steps(50) infinite;
+            animation: drift 960s steps(400) infinite;
             opacity: 0.3;
         }
 
+        /* Exactly one tile, so the loop starts again unnoticed: stopping short made every star jump back at once */
         @keyframes drift {
             from { transform: translate(0, 0); }
-            to { transform: translate(-50px, -50px); }
+            to { transform: translate(-400px, -400px); }
         }
 
         /* UI Layout */
