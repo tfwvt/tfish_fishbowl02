@@ -4,7 +4,9 @@ Source for [tfish.net](https://tfish.net): a single `index.html` with an animate
 
 ## Project bubbles
 
-Project bubbles rise through the bowl. The bowl starts empty and the bubbles set off from the bottom one after another. Click one to pop it and open a panel with the project's title, description and image.
+Project bubbles rise through the bowl. The bowl starts empty and the bubbles set off from the bottom one after another. Click one to pop it.
+
+Each bubble also has a panel with its project's title, description and image. The panels are switched off until there are real projects to put in them: set `showProjectPanels` to `true` in `index.html` to open them on click, and `showBubbleLabels` to `true` to show the project names on the bubbles.
 
 - Fish steer around bubbles. They don't always make it, and a bubble pops if it hits a fish or the top of the glass.
 - A popped bubble comes back from the bottom on its next pass.

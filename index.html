@@ -803,7 +803,7 @@
                 <span class="stat-label">DEPTH</span>
                 <span class="stat-value">8ft</span>
             </button>
-            <button class="stat-item" id="triggerfish-toggle" type="button" aria-pressed="false" title="Turn the 3D fish on or off">
+            <button class="stat-item" id="triggerfish-toggle" type="button" aria-pressed="true" title="Turn the 3D fish on or off">
                 <span class="stat-label">TEMP</span>
                 <span class="stat-value">72°F</span>
             </button>
@@ -1008,14 +1008,14 @@
         // never added to the page or steered, so it takes no CPU.
         //   fish: the three flat fish; a click on the oxygen readout turns them on and off (see setFish)
         //   school: the school of minnows; a click on the depth readout turns it on and off (see setSchool)
-        //   triggerfish: the 3D triggerfish, off as it made the whole animation choppy and needs more work; a click
-        //     on the temp readout turns it on and off (see setTriggerfish)
+        //   triggerfish: the 3D triggerfish, the heaviest of the three to animate (turn it off first if the page is
+        //     choppy); a click on the temp readout turns it on and off (see setTriggerfish)
         const params = new URLSearchParams(location.search);
         const toggle = (name, on) => (params.has(name) ? !['0', 'false', 'off', 'no'].includes(params.get(name)) : on);
         const show = {
             fish: toggle('fish', true),
             school: toggle('school', true),
-            triggerfish: toggle('triggerfish', false),
+            triggerfish: toggle('triggerfish', true),
         };
         // The creatures can be turned on and off while the page runs (see setFish, setTriggerfish and setSchool),
         // so their templates stay put and each is added just before its own
@@ -1647,11 +1647,13 @@
         function popBubble(bubble) {
             bubble.classList.add('popping');
             bubble.poppedAt = performance.now();
-            bubble.querySelector('button').tabIndex = -1;
+            const button = bubble.querySelector('button');
+            button.tabIndex = -1;
+            button.blur(); // a focused bubble is held still, so it would never come back
             startleFish(bubble);
         }
 
-        // Project detail panel
+        // Project detail panel (only opened while showProjectPanels, below, is true)
         const bowl = document.querySelector('.bowl');
         const detail = document.getElementById('project-detail');
         const detailClose = detail.querySelector('.project-detail-close');
@@ -1713,8 +1715,12 @@
         }
 
         // The bubbles' names are hidden until real projects are attached to them: set this to true to show them.
-        // Hidden, each bubble keeps its project's name as its accessible name, for screen readers.
+        // Hidden, each bubble still has an accessible name for screen readers: its project's name if it opens a panel.
         const showBubbleLabels = false;
+
+        // Clicking a bubble only pops it until there are real projects to show: set this to true to open the
+        // project's detail panel as well.
+        const showProjectPanels = false;
 
         projects.forEach((project, i) => {
             const bubble = document.createElement('div');
@@ -1738,12 +1744,12 @@
             button.type = 'button';
             button.className = 'project-bubble-inner';
             if (showBubbleLabels) button.textContent = project.title;
-            else button.setAttribute('aria-label', project.title);
+            else button.setAttribute('aria-label', showProjectPanels ? project.title : 'Pop bubble');
             if (reduceMotion) button.style.animation = 'none';
 
-            // Pop the bubble and grow the detail panel out of it
+            // Pop the bubble and, once there are projects to show, grow the detail panel out of it
             button.addEventListener('click', () => {
-                openDetail(project, i, bubble);
+                if (showProjectPanels) openDetail(project, i, bubble);
                 popBubble(bubble);
             });
 
