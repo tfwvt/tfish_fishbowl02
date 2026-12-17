@@ -618,6 +618,68 @@
             .minnow-body { animation: none; }
         }
 
+        /* Shrimp. .shrimp-arm is a line from the middle of the bowl down to the glass with the shrimp standing on
+           its far end, so rotating the arm walks the shrimp round the inside of the glass, feet always on it. */
+        .shrimp-arm {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 0;
+            height: 50%;
+            z-index: 5; /* with the fish */
+            transform-origin: 50% 0;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .shrimp {
+            position: absolute;
+            left: -15px;
+            bottom: 1px;
+            width: 30px;
+            height: 16px;
+            transition: transform 0.35s ease; /* turning round */
+        }
+
+        .shrimp.facing-left { transform: scaleX(-1); }
+
+        .shrimp svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        /* Two sets of legs step in turn, each swinging from the hips; they only move while it's walking */
+        .shrimp-legs {
+            transform-origin: 55% 65%;
+            animation: shrimp-step 0.22s ease-in-out infinite alternate paused;
+        }
+        .shrimp-legs.far { animation-direction: alternate-reverse; opacity: 0.6; }
+        .shrimp.walking .shrimp-legs { animation-play-state: running; }
+
+        .shrimp-feelers {
+            transform-origin: 84% 45%;
+            animation: shrimp-feel 1.7s ease-in-out infinite alternate;
+        }
+
+        @keyframes shrimp-step {
+            from { transform: skewX(-16deg); }
+            to { transform: skewX(16deg); }
+        }
+
+        @keyframes shrimp-feel {
+            from { transform: rotate(-7deg); }
+            to { transform: rotate(9deg); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .shrimp { transition: none; }
+            .shrimp-legs,
+            .shrimp-feelers { animation: none; }
+        }
+
         /* Data Overlay */
         .stats-overlay {
             position: absolute;
@@ -783,6 +845,30 @@
                     <div class="fish-swim fish-4 trigger3d">
                         <div class="fish">
                             <div class="tf-model"></div>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Shrimp, drawn facing right with its feet along the bottom edge -->
+                <template id="shrimp-template">
+                    <div class="shrimp-arm" aria-hidden="true">
+                        <div class="shrimp">
+                            <svg class="shrimp-legs far" viewBox="0 0 30 16">
+                                <path d="M12 10L10.5 13L9.5 16M15 10.5L14.5 13.2L14 16M18 10.5L18.8 13.2L19 16M21 9.5L23 12.5L24 16" fill="none" stroke="#f9a07a" stroke-width="0.8" stroke-linejoin="round"/>
+                            </svg>
+                            <svg class="shrimp-legs" viewBox="0 0 30 16">
+                                <path d="M10.5 10L8.8 13L7.5 16M13.5 10.5L12.6 13.2L12 16M16.5 10.5L16.8 13.2L16.6 16M19.5 10L21 12.8L21.6 16" fill="none" stroke="#fdba9b" stroke-width="0.9" stroke-linejoin="round"/>
+                            </svg>
+                            <svg viewBox="0 0 30 16">
+                                <path d="M5.2 11.2L0.8 10.6L0 12.6L1.4 14.6L5.8 13.2Z" fill="#ef6a4c"/>
+                                <path d="M28 6L21.5 4.2C17 2.6 11.5 2.8 8 5.6C5.8 7.4 4.6 9.8 4.2 12.2L6.6 13.2C7.6 11.2 9.6 10.4 12.5 10.8C16.5 11.6 21 11.2 24 8.8Z" fill="#fb8a68"/>
+                                <path d="M15.5 3.3C14.6 5.6 14.6 8.6 15.4 11.1M12 3.8C11.2 5.8 11.2 8.4 11.8 10.6M8.9 5C8.6 6.8 8.8 9 9.6 10.9M6.2 7.5C6.4 9 7 10.4 7.8 11.6" fill="none" stroke="#c2452d" stroke-width="0.7"/>
+                                <path d="M21 4.8C18.5 4 14 3.8 10 5.4" fill="none" stroke="#ffd9c7" stroke-width="0.8" stroke-linecap="round"/>
+                                <circle cx="22.8" cy="6.6" r="1.2" fill="#0f172a"/>
+                            </svg>
+                            <svg class="shrimp-feelers" viewBox="0 0 30 16">
+                                <path d="M25.2 7.2C29 3.5 32 1.5 36.5 1M25 7.8C29 6.4 32 6.4 35.5 8M24.5 8.4C26.5 9.6 27.6 10.8 28 12.4" fill="none" stroke="#fdba9b" stroke-width="0.6" stroke-linecap="round"/>
+                            </svg>
                         </div>
                     </div>
                 </template>
@@ -1010,12 +1096,14 @@
         //   school: the school of minnows; a click on the depth readout turns it on and off (see setSchool)
         //   triggerfish: the 3D triggerfish, the heaviest of the three to animate (turn it off first if the page is
         //     choppy); a click on the temp readout turns it on and off (see setTriggerfish)
+        //   shrimp: the tiny shrimp on the glass; it has no readout to click (see addShrimp)
         const params = new URLSearchParams(location.search);
         const toggle = (name, on) => (params.has(name) ? !['0', 'false', 'off', 'no'].includes(params.get(name)) : on);
         const show = {
             fish: toggle('fish', true),
             school: toggle('school', true),
             triggerfish: toggle('triggerfish', true),
+            shrimp: toggle('shrimp', true),
         };
         // The creatures can be turned on and off while the page runs (see setFish, setTriggerfish and setSchool),
         // so their templates stay put and each is added just before its own
@@ -2005,6 +2093,51 @@
                 return v;                                                  // stays put
             },
         });
+
+        // Shrimp: crawls round the inside of the glass, along the bottom and up the sides to about two thirds of the
+        // bowl's height. It picks somewhere to go and walks there in short bouts with rests between, then picks
+        // somewhere else. Angles are in degrees round from the bottom of the bowl, negative on the right. Each bout is
+        // one browser-run rotation, so it costs no script per frame. It ignores the bubbles and the fish.
+        const shrimpReach = Math.acos(1 - 2 * (2 / 3)) * 180 / Math.PI; // 109°: the angle two thirds of the way up
+        const shrimpSpeed = 4; // degrees a second, about 17px/s
+        function addShrimp() {
+            const arm = document.getElementById('shrimp-template').content.cloneNode(true).querySelector('.shrimp-arm');
+            const body = arm.querySelector('.shrimp');
+            const between = (min, max) => min + Math.random() * (max - min);
+            const at = (angle) => `rotate(${angle}deg)`;
+            let angle = between(35, 70) * (Math.random() < 0.5 ? -1 : 1); // starts part way up one side, in view
+            let goal = -angle / 2; // sets off down towards the bottom
+            const face = (to) => body.classList.toggle('facing-left', to > angle);
+            face(goal);
+            arm.style.transform = at(angle);
+            fishTemplate.before(arm);
+            if (reduceMotion) return; // just stands there
+
+            function crawl() {
+                if (document.hidden) { // nobody can see it. It carries on in a window that's only lost focus
+                    setTimeout(crawl, 1000);
+                    return;
+                }
+                if (Math.abs(goal - angle) < 1) {
+                    do goal = between(-shrimpReach, shrimpReach); while (Math.abs(goal - angle) < 25);
+                }
+                face(goal);
+                const left = goal - angle;
+                const next = Math.abs(left) < 12 ? goal : angle + Math.sign(left) * Math.min(Math.abs(left), between(8, 26));
+                const duration = Math.abs(next - angle) / (shrimpSpeed * between(0.8, 1.25)) * 1000;
+                arm.animate([{ transform: at(angle) }, { transform: at(next) }], { duration });
+                angle = next;
+                arm.style.transform = at(angle); // where it stands once the walk ends
+                body.classList.add('walking');
+                // On a timer rather than the walk's finish event, so a missed event can't leave it standing
+                setTimeout(() => {
+                    body.classList.remove('walking');
+                    setTimeout(crawl, between(500, 3000));
+                }, duration);
+            }
+            setTimeout(crawl, 1200);
+        }
+        if (show.shrimp) addShrimp();
 
         if (!reduceMotion) requestAnimationFrame(tick);
     </script>
