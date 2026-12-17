@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>tFish Int • Multi Media</title>
+    <title>Triggerfish Interactive | Web • Media • Production</title>
     <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link href="fonts/fonts.css" rel="stylesheet">
     <style>
@@ -87,10 +87,21 @@
         }
 
         .header h1 {
-            font-size: 0.8rem;
+            font-size: 0.95rem;
             font-weight: 700;
             color: var(--neon-accent);
             text-shadow: 0 0 10px rgba(74, 222, 128, 0.4);
+        }
+
+        .header .subtitle {
+            display: block;
+            margin-top: 0.2rem;
+            font-size: 0.8rem;
+        }
+
+        /* Closer letters on a phone, so the title fits across the screen */
+        @media (max-width: 440px) {
+            .header h1 { letter-spacing: 0.25em; }
         }
 
         /* The Fish Bowl */
@@ -778,7 +789,7 @@
 
     <main class="main-stage">
         <header class="header">
-            <h1>tFish Int • Multi Media</h1>
+            <h1>Triggerfish Interactive <span class="subtitle">Web&nbsp;•&nbsp;Media&nbsp;•&nbsp;Production</span></h1>
         </header>
 
         <div class="aquarium-wrapper">
