@@ -3,6 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // The bowl is always 500px across, as the fish and bubbles are steered in those pixels. On a phone, lay the
+        // page out just big enough for the bowl, the lettering round it and the title, and the phone shrinks it all
+        // to fit the screen. Computers and tablets have the room already; computers ignore this tag anyway.
+        (() => {
+            const needWidth = 560, needHeight = 600;
+            const portrait = window.matchMedia('(orientation: portrait)');
+            const fit = () => {
+                // Some phones swap screen.width and height when turned and some don't
+                const short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
+                const width = portrait.matches ? short : long;
+                const height = portrait.matches ? long - 180 : short - 60; // less the browser's own bars
+                const layout = Math.ceil(Math.max(needWidth, needHeight * width / height));
+                document.querySelector('meta[name="viewport"]').content =
+                    layout > width ? `width=${layout}` : 'width=device-width, initial-scale=1.0';
+            };
+            fit();
+            portrait.addEventListener?.('change', fit);
+        })();
+    </script>
     <title>Triggerfish Interactive | Web • Media • Production</title>
     <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link href="fonts/fonts.css" rel="stylesheet">
@@ -27,6 +47,7 @@
             font-family: 'Space Grotesk', sans-serif;
             overflow: hidden;
             height: 100vh;
+            height: 100dvh; /* on a phone, only the part between the browser's bars */
             display: flex;
             align-items: center;
             justify-content: center;
@@ -49,6 +70,12 @@
         }
 
         /* Starfield Background */
+        .sky { /* clips the stars to the window, so they don't make the page wider than a phone's screen */
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+        }
+
         .starfield {
             position: absolute;
             top: 0;
@@ -103,9 +130,11 @@
             font-size: 0.8rem;
         }
 
-        /* Closer letters on a phone, so the title fits across the screen */
-        @media (max-width: 440px) {
-            .header h1 { letter-spacing: 0.25em; }
+        /* Held upright, a phone shows the page at about two thirds size (see the viewport script at the top),
+           so the text is drawn larger to stay readable */
+        @media (max-width: 560px) {
+            .header h1 { font-size: 1.35rem; letter-spacing: 0.36em; }
+            .header .subtitle { font-size: 1.1rem; }
         }
 
         /* The Fish Bowl */
@@ -770,6 +799,16 @@
             color: rgba(255, 255, 255, 0.85);
         }
 
+        /* Larger on a phone held upright, like the title, and a little higher so they stay inside the glass */
+        @media (max-width: 560px) {
+            .stats-overlay {
+                bottom: 54px;
+                gap: 0.8rem;
+                font-size: 0.85rem;
+            }
+            .stat-value { font-size: 1.2rem; }
+        }
+
         /* Etched along the outside of the glass: an arc 17px out from the bowl's right edge (r = 250 + 17) */
         .etching-label {
             position: absolute;
@@ -789,7 +828,7 @@
 <body>
 
     <div class="grain-overlay"></div>
-    <div class="starfield"></div>
+    <div class="sky"><div class="starfield"></div></div>
 
     <main class="main-stage">
         <header class="header">
