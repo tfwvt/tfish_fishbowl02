@@ -674,6 +674,7 @@
             transform-origin: 50% 0;
             pointer-events: none;
             will-change: transform;
+            opacity: 0; /* fades in and out (see fadeShrimp) */
         }
 
         .shrimp {
@@ -2155,6 +2156,13 @@
         // one browser-run rotation, so it costs no script per frame. It ignores the bubbles and the fish.
         const shrimpReach = Math.acos(1 - 2 * (2 / 3)) * 180 / Math.PI; // 109°: the angle two thirds of the way up
         const shrimpSpeed = 4; // degrees a second, about 17px/s
+        const shrimpFade = 1000; // ms
+        // From however faded it is now, so it can be turned round mid-fade. Not a CSS transition, as browsers skip
+        // those while the page loads.
+        function fadeShrimp(arm, opacity) {
+            arm.animate({ opacity: [getComputedStyle(arm).opacity, opacity] }, { duration: shrimpFade, easing: 'ease' });
+            arm.style.opacity = opacity;
+        }
         function addShrimp() {
             const arm = document.getElementById('shrimp-template').content.cloneNode(true).querySelector('.shrimp-arm');
             const body = arm.querySelector('.shrimp');
@@ -2166,6 +2174,7 @@
             face(goal);
             arm.style.transform = at(angle);
             fishTemplate.before(arm);
+            fadeShrimp(arm, 1);
             if (reduceMotion) return; // just stands there
 
             function crawl() {
@@ -2193,13 +2202,25 @@
             }
             setTimeout(crawl, 1200);
         }
-        // The shrimp goes when everything else has been turned off, leaving the bowl empty, and a new one comes in
-        // when any of them is turned back on
+        // The shrimp fades out when everything else has been turned off, leaving the bowl empty, and a new one fades
+        // in when any of them is turned back on. Turned back on mid-fade, the same one fades back in.
+        let shrimpLeaving = null; // set while it's fading out
         function updateShrimp() {
             const on = show.shrimp && (show.fish || show.school || show.triggerfish);
             const added = document.querySelector('.shrimp-arm');
-            if (on && !added) addShrimp();
-            else if (!on) added?.remove();
+            if (on && !added) {
+                addShrimp();
+            } else if (on && shrimpLeaving) {
+                clearTimeout(shrimpLeaving);
+                shrimpLeaving = null;
+                fadeShrimp(added, 1);
+            } else if (!on && added && !shrimpLeaving) {
+                fadeShrimp(added, 0);
+                shrimpLeaving = setTimeout(() => {
+                    added.remove();
+                    shrimpLeaving = null;
+                }, shrimpFade + 100);
+            }
         }
         updateShrimp();
         // Added after the toggles' own click handlers, so `show` is already up to date
