@@ -1150,7 +1150,8 @@
         //   school: the school of minnows; a click on the depth readout turns it on and off (see setSchool)
         //   triggerfish: the 3D triggerfish, the heaviest of the three to animate (turn it off first if the page is
         //     choppy); a click on the temp readout turns it on and off (see setTriggerfish)
-        //   shrimp: the tiny shrimp on the glass; it has no readout to click (see addShrimp)
+        //   shrimp: the tiny shrimp on the glass; it has no readout of its own, but goes when the other three are
+        //     all off (see updateShrimp)
         const params = new URLSearchParams(location.search);
         const toggle = (name, on) => (params.has(name) ? !['0', 'false', 'off', 'no'].includes(params.get(name)) : on);
         const show = {
@@ -2168,6 +2169,7 @@
             if (reduceMotion) return; // just stands there
 
             function crawl() {
+                if (!arm.isConnected) return; // turned off
                 if (document.hidden) { // nobody can see it. It carries on in a window that's only lost focus
                     setTimeout(crawl, 1000);
                     return;
@@ -2191,7 +2193,17 @@
             }
             setTimeout(crawl, 1200);
         }
-        if (show.shrimp) addShrimp();
+        // The shrimp goes when everything else has been turned off, leaving the bowl empty, and a new one comes in
+        // when any of them is turned back on
+        function updateShrimp() {
+            const on = show.shrimp && (show.fish || show.school || show.triggerfish);
+            const added = document.querySelector('.shrimp-arm');
+            if (on && !added) addShrimp();
+            else if (!on) added?.remove();
+        }
+        updateShrimp();
+        // Added after the toggles' own click handlers, so `show` is already up to date
+        [fishToggle, schoolToggle, triggerfishToggle].forEach((el) => el.addEventListener('click', updateShrimp));
 
         if (!reduceMotion) requestAnimationFrame(tick);
     </script>
