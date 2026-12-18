@@ -22,6 +22,13 @@
             fit();
             portrait.addEventListener?.('change', fit);
         })();
+
+        // ?embed=1: shown in a frame on another page. Set here, before anything is drawn, so the parts it hides
+        // never show. The main script fits it to the frame (see fitEmbed).
+        const embedParam = new URLSearchParams(location.search).get('embed');
+        if (embedParam !== null && !['0', 'false', 'off', 'no'].includes(embedParam)) {
+            document.documentElement.classList.add('embed');
+        }
     </script>
     <title>Triggerfish Interactive | Web • Media • Production</title>
     <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -802,13 +809,21 @@
 
         /* Larger on a phone held upright, like the title, and a little higher so they stay inside the glass */
         @media (max-width: 560px) {
-            .stats-overlay {
+            html:not(.embed) .stats-overlay {
                 bottom: 54px;
                 gap: 0.8rem;
                 font-size: 0.85rem;
             }
-            .stat-value { font-size: 1.2rem; }
+            html:not(.embed) .stat-value { font-size: 1.2rem; }
         }
+
+        /* Embedded in a small frame (see fitEmbed), the readouts are drawn larger in the same way */
+        html.embed-small .stats-overlay {
+            bottom: 54px;
+            gap: 0.8rem;
+            font-size: 0.85rem;
+        }
+        html.embed-small .stat-value { font-size: 1.2rem; }
 
         /* Etched along the outside of the glass: an arc 17px out from the bowl's right edge (r = 250 + 17) */
         .etching-label {
@@ -824,6 +839,28 @@
             opacity: 0.3;
             letter-spacing: 0.8em;
         }
+
+        /* Embedded in another page (?embed=1): no title, stars, grain or etching, and a see-through page, so only the
+           bowl and the readouts show. The bowl is opaque, so it looks the same on a light or dark page.
+           The script scales .main-stage to fit the frame. */
+        html.embed body { background: transparent; }
+
+        html.embed .grain-overlay,
+        html.embed .sky,
+        html.embed .header,
+        html.embed .etching-label {
+            display: none;
+        }
+
+        /* Nothing shows outside the glass: the bowl keeps only its inner shadows (no outer glow), and the stage is
+           clipped to the bowl's circle. With the title hidden the stage is just the 500px bowl, with the readouts
+           sitting on top of it, so circle(50%) is the glass. */
+        html.embed .bowl {
+            box-shadow:
+                inset 0 0 80px rgba(0, 0, 0, 0.8),
+                inset 0 20px 40px rgba(255, 255, 255, 0.05);
+        }
+        html.embed .main-stage { clip-path: circle(50%); }
     </style>
 </head>
 <body>
@@ -1011,6 +1048,32 @@
 
         const projectLayer = document.getElementById('project-layer');
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Embedded (?embed=1, see the top of the page), the bowl and readouts are scaled to fill the frame,
+        // round their middle. The fish and bubbles are steered in the bowl's own 500px, so everything the script
+        // measures goes through rectOf, which takes the scaling back off again.
+        const embedded = document.documentElement.classList.contains('embed');
+        const embedSize = 500; // the bowl fills the frame: nothing outside the glass shows when embedded
+        const stage = document.querySelector('.main-stage');
+        let embedScale = 1;
+        let embedCentre = { x: 0, y: 0 };
+        function fitEmbed() {
+            embedScale = Math.max(0.1, Math.min(innerWidth, innerHeight) / embedSize);
+            stage.style.scale = embedScale;
+            document.documentElement.classList.toggle('embed-small', embedScale < 0.9); // frames under about 450px
+            const r = stage.getBoundingClientRect(); // its middle stays put as it scales
+            embedCentre = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        if (embedded) {
+            fitEmbed();
+            window.addEventListener('resize', fitEmbed);
+        }
+        function rectOf(el) {
+            const r = el.getBoundingClientRect();
+            if (embedScale === 1) return r;
+            const { x, y } = embedCentre;
+            return new DOMRect(x + (r.x - x) / embedScale, y + (r.y - y) / embedScale, r.width / embedScale, r.height / embedScale);
+        }
         const riseDuration = 16;
         const startleGap = 40; // px from the popped bubble's edge to a fish's body for that fish to dart away
 
@@ -1266,7 +1329,7 @@
         // them to turn) and an unrotated box, since tilting would inflate getBoundingClientRect.
         function readFish(fish, state) {
             const m = new DOMMatrixReadOnly(getComputedStyle(state.swim).transform);
-            const r = fish.getBoundingClientRect();
+            const r = rectOf(fish);
             const cx = r.left + r.width / 2;
             const cy = r.top + r.height / 2;
             const scale = Math.abs(m.d) || 1; // only the x scale flips, so the y scale is the drawn size
@@ -1320,19 +1383,19 @@
         function startleFish(bubble) {
             if (reduceMotion) return;
             const now = performance.now();
-            const pop = bubble.getBoundingClientRect();
+            const pop = rectOf(bubble);
             const popX = pop.left + pop.width / 2;
             const popY = pop.top + pop.height / 2;
             const popRadius = pop.width / 2;
             const others = [...document.querySelectorAll('.project-bubble:not(.popping, .waiting)')]
                 .filter((b) => b !== bubble)
                 .map((b) => {
-                    const o = b.getBoundingClientRect();
+                    const o = rectOf(b);
                     const rise = b.matches(':hover, :focus-within') ? 0 : riseSpeed;
                     return { cx: o.left + o.width / 2, cy: o.top + o.height / 2, radius: o.width / 2, rise };
                 });
 
-            const bowlRect = bowl.getBoundingClientRect();
+            const bowlRect = rectOf(bowl);
             const [waterMin, waterMax] = waterLimits(bowlRect);
             const [trackMin, trackMax] = trackLimits(bowlRect);
 
@@ -1804,8 +1867,8 @@
         let detailOrigin = 'circle(0 at 50% 50%)';
 
         function openDetail(project, index, bubble) {
-            const bowlRect = bowl.getBoundingClientRect();
-            const r = bubble.getBoundingClientRect();
+            const bowlRect = rectOf(bowl);
+            const r = rectOf(bubble);
             // Start the reveal as a circle exactly where the bubble was
             detailOrigin = `circle(${r.width / 2}px at ${r.left + r.width / 2 - bowlRect.left}px ${r.top + r.height / 2 - bowlRect.top}px)`;
 
@@ -1978,17 +2041,17 @@
             const dt = Math.min(0.05, ((now - (lastFrame ?? now)) / 1000) || 1 / 60);
             lastFrame = now;
 
-            const bowlRect = bowl.getBoundingClientRect();
+            const bowlRect = rectOf(bowl);
             const bowlX = bowlRect.left + bowlRect.width / 2;
             const bowlY = bowlRect.top + bowlRect.height / 2;
             const bowlRadius = bowlRect.width / 2;
             fishState.forEach((state, fish) => { state.pos = readFish(fish, state); });
-            const readoutRects = readouts.map((el) => el.getBoundingClientRect());
+            const readoutRects = readouts.map((el) => rectOf(el));
             const bubbles = [...document.querySelectorAll('.project-bubble:not(.popping, .waiting)')].map((el) => {
-                const r = el.getBoundingClientRect();
+                const r = rectOf(el);
                 const stopped = el.matches(':hover, :focus-within'); // held still so someone can click it
                 // Where it's drawn: it sways side to side, and grows while hovered. The school steers clear of this.
-                const d = el.firstElementChild.getBoundingClientRect();
+                const d = rectOf(el.firstElementChild);
                 const drawn = { cx: d.left + d.width / 2, cy: d.top + d.height / 2, radius: d.width / 2 };
                 return { el, cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width / 2, stopped, rise: stopped ? 0 : riseSpeed, drawn };
             });
@@ -2048,7 +2111,11 @@
         // out of sight: these fractions of its loop. One already out of sight is paused where it is. The school
         // checks pageActive itself. The triggerfish never leaves the bowl, so it just carries on.
         const offstageAt = { swim1: [0, 0.5], swim2: [0], swim3: [0, 0.5] };
-        let pageActive = !document.hidden && document.hasFocus();
+        // In a frame, document.hasFocus() is false whenever the page round it has the focus, which is nearly always,
+        // so there only a hidden tab counts as inactive
+        const framed = window !== window.top;
+        const windowActive = () => !document.hidden && (framed || document.hasFocus());
+        let pageActive = windowActive();
         const holdAt = new Map();      // swim animation -> the time in it to pause at
         const heldByUs = new Set();    // swim animations paused here, to start again when the window's active
         let releaseTimers = [];        // the fish come back one by one, not all at once
@@ -2066,8 +2133,8 @@
                 .filter((t) => t >= anim.currentTime));
         }
         function outOfSight(swim) {
-            const fish = swim.querySelector('.fish').getBoundingClientRect();
-            const glass = bowl.getBoundingClientRect();
+            const fish = rectOf(swim.querySelector('.fish'));
+            const glass = rectOf(bowl);
             return fish.right <= glass.left || fish.left >= glass.right;
         }
         function hold(anim, at) {
@@ -2110,7 +2177,7 @@
                 });
             }
         }
-        const checkActive = () => setPageActive(!document.hidden && document.hasFocus());
+        const checkActive = () => setPageActive(windowActive());
         window.addEventListener('blur', checkActive);
         window.addEventListener('focus', checkActive);
         document.addEventListener('visibilitychange', checkActive);
